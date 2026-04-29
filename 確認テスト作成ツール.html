@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>英語 確認テスト作成ツール</title>
+<style>
+  :root {
+    --bg: #f7f7fa;
+    --card: #ffffff;
+    --border: #d8d8e0;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --muted: #6b7280;
+    --warn: #b45309;
+    --danger: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: "Segoe UI", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", sans-serif;
+    background: var(--bg);
+    color: #111827;
+    line-height: 1.6;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    font-size: 1rem;
+    margin: 0 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.8rem; color: var(--muted); }
+  .field.grow { flex: 1; min-width: 280px; }
+  select, input[type="number"] {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 0.95rem;
+    background: #fff;
+  }
+  input[type="number"] { width: 100px; }
+  select { min-width: 220px; }
+  button {
+    padding: 8px 16px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary {
+    background: #fff;
+    color: #111827;
+    border: 1px solid var(--border);
+  }
+  button.secondary:hover { background: #f3f4f6; }
+  .summary {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+    font-size: 0.95rem;
+  }
+  .summary dt { color: var(--muted); }
+  .summary dd { margin: 0; font-weight: 600; }
+  .number-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .number-list span {
+    background: #eef2ff;
+    color: #1e3a8a;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-family: "Consolas", monospace;
+    font-size: 0.9rem;
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+  th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+  th { background: #f3f4f6; font-weight: 600; }
+  .test-table td.col-no { width: 60px; text-align: center; }
+  .test-table td.col-num { width: 100px; text-align: center; font-family: "Consolas", monospace; }
+  .test-table td.col-blank { background: #fafafa; }
+  .error { color: var(--danger); font-size: 0.9rem; margin-top: 8px; }
+  .warn { color: var(--warn); font-size: 0.9rem; margin-top: 8px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+  .mapping-table { font-size: 0.8rem; }
+  .mapping-table td { padding: 3px 8px; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  @media print {
+    body { background: #fff; padding: 12px; }
+    .card { border: none; padding: 0; }
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<h1>英語 確認テスト作成ツール</h1>
+<p class="subtitle">参考書のテーマ／章 → 入力No への変換と、ランダム出題リストを生成します。</p>
+
+<div class="card no-print">
+  <h2>1. 参考書を選択</h2>
+  <div class="row">
+    <div class="field grow">
+      <label>参考書</label>
+      <select id="bookSelect"></select>
+    </div>
+  </div>
+</div>
+
+<div class="card no-print">
+  <h2>2. 範囲と問題数を入力</h2>
+  <div class="row">
+    <div class="field">
+      <label>開始</label>
+      <select id="unitStart"></select>
+    </div>
+    <div class="field">
+      <label>終了</label>
+      <select id="unitEnd"></select>
+    </div>
+    <div class="field">
+      <label>テスト問題数</label>
+      <input type="number" id="qCount" min="1" value="20">
+    </div>
+    <div class="field">
+      <button id="genBtn">生成</button>
+    </div>
+    <div class="field">
+      <button class="secondary" id="rerollBtn">ランダム再抽選</button>
+    </div>
+  </div>
+  <div id="errorMsg" class="error"></div>
+</div>
+
+<div class="card" id="resultCard" style="display:none;">
+  <h2>3. 範囲</h2>
+  <dl class="summary">
+    <dt>参考書</dt>
+    <dd id="resBook">-</dd>
+    <dt>選択範囲</dt>
+    <dd id="resUnits">-</dd>
+    <dt>入力No範囲</dt>
+    <dd id="resRange">-</dd>
+    <dt>範囲内の総問数</dt>
+    <dd id="resTotal">-</dd>
+    <dt>出題数</dt>
+    <dd id="resCount">-</dd>
+  </dl>
+  <div id="rangeWarn" class="warn"></div>
+</div>
+
+<div class="card" id="randomCard" style="display:none;">
+  <h2>4. ランダム選出された入力No</h2>
+  <div id="randomList" class="number-list"></div>
+  <div class="actions no-print">
+    <button class="secondary" id="copyBtn">番号をコピー</button>
+    <button class="secondary" id="printBtn">印刷</button>
+  </div>
+</div>
+
+<div class="card" id="tableCard" style="display:none;">
+  <h2>5. テスト作成表</h2>
+  <table class="test-table">
+    <thead>
+      <tr>
+        <th class="col-no">No.</th>
+        <th class="col-num">入力No</th>
+        <th>解答欄</th>
+      </tr>
+    </thead>
+    <tbody id="testBody"></tbody>
+  </table>
+</div>
+
+<div class="card no-print">
+  <h2>参考: 選択中の参考書の対応表</h2>
+  <details>
+    <summary id="mapTitle">クリックで全ユニット対応を表示</summary>
+    <table class="mapping-table" id="mapTable">
+      <thead><tr><th>ユニット</th><th>入力No</th><th>問数</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </details>
+</div>
+
+<script>
+// =============================================================
+// 参考書データ
+// =============================================================
+// 各 book は { name, unitColLabel, units: [{ label, start, end }] }
+// units は連続した区間で、入力No は各 unit の start/end で表現される。
+// =============================================================
+
+const BOOKS = {
+  sokudoku: {
+    name: '[改訂版]速読英熟語',
+    unitColLabel: 'テーマ',
+    units: [
+      { label: 'テーマ1',  start:   1, end:  16 },
+      { label: 'テーマ2',  start:  17, end:  28 },
+      { label: 'テーマ3',  start:  29, end:  43 },
+      { label: 'テーマ4',  start:  44, end:  54 },
+      { label: 'テーマ5',  start:  55, end:  69 },
+      { label: 'テーマ6',  start:  70, end:  80 },
+      { label: 'テーマ7',  start:  81, end:  90 },
+      { label: 'テーマ8',  start:  91, end: 103 },
+      { label: 'テーマ9',  start: 104, end: 112 },
+      { label: 'テーマ10', start: 113, end: 124 },
+      { label: 'テーマ11', start: 125, end: 138 },
+      { label: 'テーマ12', start: 139, end: 152 },
+      { label: 'テーマ13', start: 153, end: 165 },
+      { label: 'テーマ14', start: 166, end: 177 },
+      { label: 'テーマ15', start: 178, end: 192 },
+      { label: 'テーマ16', start: 193, end: 194 },
+      { label: 'テーマ17', start: 195, end: 207 },
+      { label: 'テーマ18', start: 208, end: 222 },
+      { label: 'テーマ19', start: 223, end: 236 },
+      { label: 'テーマ20', start: 237, end: 247 },
+      { label: 'テーマ21', start: 248, end: 260 },
+      { label: 'テーマ22', start: 261, end: 273 },
+      { label: 'テーマ23', start: 274, end: 285 },
+      { label: 'テーマ24', start: 286, end: 301 },
+      { label: 'テーマ25', start: 302, end: 314 },
+      { label: 'テーマ26', start: 315, end: 325 },
+      { label: 'テーマ27', start: 326, end: 338 },
+      { label: 'テーマ28', start: 339, end: 350 },
+      { label: 'テーマ29', start: 351, end: 361 },
+      { label: 'テーマ30', start: 362, end: 374 },
+      { label: 'テーマ31', start: 375, end: 379 },
+      { label: 'テーマ32', start: 380, end: 392 },
+      { label: 'テーマ33', start: 393, end: 404 },
+      { label: 'テーマ34', start: 405, end: 418 },
+      { label: 'テーマ35', start: 419, end: 431 },
+      { label: 'テーマ36', start: 432, end: 444 },
+      { label: 'テーマ37', start: 445, end: 455 },
+      { label: 'テーマ38', start: 456, end: 468 },
+      { label: 'テーマ39', start: 469, end: 479 },
+      { label: 'テーマ40', start: 480, end: 489 },
+      { label: 'テーマ41', start: 490, end: 504 },
+      { label: 'テーマ42', start: 505, end: 517 },
+      { label: 'テーマ43', start: 518, end: 531 },
+      { label: 'テーマ44', start: 532, end: 544 },
+      { label: 'テーマ45', start: 545, end: 558 },
+      { label: 'テーマ46', start: 559, end: 563 },
+      { label: 'テーマ47', start: 564, end: 577 },
+      { label: 'テーマ48', start: 578, end: 590 },
+      { label: 'テーマ49', start: 591, end: 601 },
+      { label: 'テーマ50', start: 602, end: 614 },
+      { label: 'テーマ51', start: 615, end: 626 },
+      { label: 'テーマ52', start: 627, end: 638 },
+      { label: 'テーマ53', start: 639, end: 651 },
+      { label: 'テーマ54', start: 652, end: 656 },
+      { label: 'テーマ55', start: 657, end: 669 },
+      { label: 'テーマ56', start: 670, end: 681 },
+      { label: 'テーマ57', start: 682, end: 690 },
+      { label: 'テーマ58', start: 691, end: 697 },
+      { label: 'テーマ59', start: 698, end: 708 },
+      { label: 'テーマ60', start: 709, end: 721 },
+      { label: 'テーマ61', start: 722, end: 722 },
+      { label: 'テーマ62', start: 723, end: 733 },
+      { label: 'テーマ63', start: 734, end: 745 },
+      { label: 'テーマ64', start: 746, end: 758 },
+      { label: 'テーマ65', start: 759, end: 774 },
+      { label: 'テーマ66', start: 775, end: 782 },
+      { label: 'テーマ67', start: 783, end: 793 },
+      { label: 'テーマ68', start: 794, end: 803 },
+      { label: 'テーマ69', start: 804, end: 816 },
+      { label: 'テーマ70', start: 817, end: 826 },
+      { label: 'テーマ71', start: 827, end: 837 },
+      { label: 'テーマ72', start: 838, end: 849 },
+      { label: 'テーマ73', start: 850, end: 862 },
+      { label: 'テーマ74', start: 863, end: 875 }
+    ]
+  },
+
+  polaris_grammar_1: {
+    name: '関正生の英文法ポラリス1',
+    unitColLabel: 'Chapter-Unit',
+    units: [
+      { label: 'Ch1-U1: 時制(1)',           start:   1, end:  13 },
+      { label: 'Ch1-U2: 時制(2)',           start:  14, end:  21 },
+      { label: 'Ch1-U3: 助動詞(1)',         start:  22, end:  30 },
+      { label: 'Ch1-U4: 助動詞(2)',         start:  31, end:  39 },
+      { label: 'Ch1-U5: 仮定法(1)',         start:  40, end:  52 },
+      { label: 'Ch1-U6: 仮定法(2)',         start:  53, end:  66 },
+      { label: 'Ch1-U7: 受動態',            start:  67, end:  78 },
+      { label: 'Ch2-U1: 不定詞(1)',         start:  79, end:  91 },
+      { label: 'Ch2-U2: 不定詞(2)',         start:  92, end: 105 },
+      { label: 'Ch2-U3: 動名詞(1)',         start: 106, end: 117 },
+      { label: 'Ch2-U4: 動名詞(2)',         start: 118, end: 128 },
+      { label: 'Ch2-U5: 分詞(1)',           start: 129, end: 139 },
+      { label: 'Ch2-U6: 分詞(2)',           start: 140, end: 151 },
+      { label: 'Ch3-U1: 関係詞(1)',         start: 152, end: 164 },
+      { label: 'Ch3-U2: 関係詞(2)',         start: 165, end: 178 },
+      { label: 'Ch3-U3: 比較(1)',           start: 179, end: 192 },
+      { label: 'Ch3-U4: 比較(2)',           start: 193, end: 205 },
+      { label: 'Ch3-U5: 疑問',              start: 206, end: 220 },
+      { label: 'Ch3-U6: 否定',              start: 221, end: 232 },
+      { label: 'Ch3-U7: 倒置・強調構文・語順', start: 233, end: 245 },
+      { label: 'Ch4-U1: 前置詞',            start: 246, end: 257 },
+      { label: 'Ch4-U2: 接続詞',            start: 258, end: 270 },
+      { label: 'Ch4-U3: 冠詞・名詞',         start: 271, end: 284 },
+      { label: 'Ch4-U4: 代名詞',            start: 285, end: 298 },
+      { label: 'Ch4-U5: 形容詞',            start: 299, end: 310 },
+      { label: 'Ch4-U6: 副詞',              start: 311, end: 323 },
+      { label: 'Ch5-U1: 第1〜第3文型の語法', start: 324, end: 337 },
+      { label: 'Ch5-U2: 第4文型の語法',      start: 338, end: 349 },
+      { label: 'Ch5-U3: 第5文型の語法(1)',   start: 350, end: 361 },
+      { label: 'Ch5-U4: 第5文型の語法(2)',   start: 362, end: 375 }
+    ]
+  },
+
+  polaris_grammar_2: {
+    name: '関正生の英文法ポラリス2 応用レベル',
+    unitColLabel: 'Chapter-Unit',
+    units: [
+      { label: 'Ch1-U1', start:   1, end:  13 },
+      { label: 'Ch1-U2', start:  14, end:  24 },
+      { label: 'Ch1-U3', start:  25, end:  35 },
+      { label: 'Ch1-U4', start:  36, end:  47 },
+      { label: 'Ch1-U5', start:  48, end:  58 },
+      { label: 'Ch1-U6', start:  59, end:  72 },
+      { label: 'Ch1-U7', start:  73, end:  82 },
+      { label: 'Ch2-U1', start:  83, end:  96 },
+      { label: 'Ch2-U2', start:  97, end: 105 },
+      { label: 'Ch2-U3', start: 106, end: 114 },
+      { label: 'Ch2-U4', start: 115, end: 124 },
+      { label: 'Ch2-U5', start: 125, end: 132 },
+      { label: 'Ch2-U6', start: 133, end: 141 },
+      { label: 'Ch3-U1', start: 142, end: 151 },
+      { label: 'Ch3-U2', start: 152, end: 160 },
+      { label: 'Ch3-U3', start: 161, end: 169 },
+      { label: 'Ch3-U4', start: 170, end: 181 },
+      { label: 'Ch3-U5', start: 182, end: 194 },
+      { label: 'Ch3-U6', start: 195, end: 205 },
+      { label: 'Ch3-U7', start: 206, end: 215 },
+      { label: 'Ch4-U1', start: 216, end: 229 },
+      { label: 'Ch4-U2', start: 230, end: 243 },
+      { label: 'Ch4-U3', start: 244, end: 257 },
+      { label: 'Ch4-U4', start: 258, end: 277 },
+      { label: 'Ch4-U5', start: 278, end: 295 },
+      { label: 'Ch4-U6', start: 296, end: 306 },
+      { label: 'Ch5-U1', start: 307, end: 321 },
+      { label: 'Ch5-U2', start: 322, end: 330 },
+      { label: 'Ch5-U3', start: 331, end: 339 },
+      { label: 'Ch5-U4', start: 340, end: 354 },
+      { label: 'Ch6-U1', start: 355, end: 366 },
+      { label: 'Ch6-U2', start: 367, end: 375 },
+      { label: 'Ch6-U3', start: 376, end: 384 },
+      { label: 'Ch6-U4', start: 385, end: 393 },
+      { label: 'Ch6-U5', start: 394, end: 402 },
+      { label: 'Ch6-U6', start: 403, end: 415 }
+    ]
+  },
+
+  polaris_kaishaku_1: {
+    name: '関正生の英文解釈ポラリス[1 標準〜応用レベル]',
+    unitColLabel: '章-THEME',
+    units: [
+      { label: '章1-T1',  start:  1, end:  3 },
+      { label: '章1-T2',  start:  4, end:  6 },
+      { label: '章1-T3',  start:  7, end:  7 },
+      { label: '章1-T4',  start:  8, end: 10 },
+      { label: '章1-T5',  start: 11, end: 13 },
+      { label: '章1-T6',  start: 14, end: 16 },
+      { label: '章1-T7',  start: 17, end: 18 },
+      { label: '章1-T8',  start: 19, end: 20 },
+      { label: '章1-T9',  start: 21, end: 21 },
+      { label: '章1-T10', start: 22, end: 23 },
+      { label: '章1-T11', start: 24, end: 27 },
+      { label: '章1-T12', start: 28, end: 30 },
+      { label: '章1-T13', start: 31, end: 32 },
+      { label: '章2-T14', start: 33, end: 33 },
+      { label: '章2-T15', start: 34, end: 34 },
+      { label: '章2-T16', start: 35, end: 35 },
+      { label: '章2-T17', start: 36, end: 36 },
+      { label: '章3-T18', start: 37, end: 37 },
+      { label: '章3-T19', start: 38, end: 38 },
+      { label: '章3-T20', start: 39, end: 39 },
+      { label: '章3-T21', start: 40, end: 40 },
+      { label: '章3-T22', start: 41, end: 41 },
+      { label: '章3-T23', start: 42, end: 42 },
+      { label: '章3-T24', start: 43, end: 43 },
+      { label: '章4-T25', start: 44, end: 44 },
+      { label: '章4-T26', start: 45, end: 45 },
+      { label: '章4-T27', start: 46, end: 46 },
+      { label: '章5-T28', start: 47, end: 47 },
+      { label: '章5-T29', start: 48, end: 48 },
+      { label: '章5-T30', start: 49, end: 49 },
+      { label: '章5-T31', start: 50, end: 50 },
+      { label: '章5-T32', start: 51, end: 51 },
+      { label: '章5-T33', start: 52, end: 52 },
+      { label: '章6-T34', start: 53, end: 53 },
+      { label: '章6-T35', start: 54, end: 54 },
+      { label: '章6-T36', start: 55, end: 55 },
+      { label: '章7-T37', start: 56, end: 56 },
+      { label: '章7-T38', start: 57, end: 57 },
+      { label: '章7-T39', start: 58, end: 58 },
+      { label: '章7-T40', start: 59, end: 59 },
+      { label: '章8-T41', start: 60, end: 60 },
+      { label: '章8-T42', start: 61, end: 61 },
+      { label: '章8-T43', start: 62, end: 62 },
+      { label: '章8-T44', start: 63, end: 63 },
+      { label: '章9-T45', start: 64, end: 64 },
+      { label: '章9-T46', start: 65, end: 65 },
+      { label: '章10-T47', start: 66, end: 66 },
+      { label: '章10-T48', start: 67, end: 67 },
+      { label: '章10-T49', start: 68, end: 68 },
+      { label: '章10-T50', start: 69, end: 69 },
+      { label: '章10-T51', start: 70, end: 70 },
+      { label: '章10-T52', start: 71, end: 71 },
+      { label: '章10-T53', start: 72, end: 72 },
+      { label: '章11-T54', start: 73, end: 73 },
+      { label: '章11-T55', start: 74, end: 74 },
+      { label: '章11-T56', start: 75, end: 75 }
+    ]
+  },
+
+  polaris_kaishaku_2: {
+    name: '関正生の英文解釈ポラリス[2 発展レベル]',
+    unitColLabel: '項目',
+    units: [
+      { label: '項目1',  start:  1, end:  4 },
+      { label: '項目2',  start:  5, end:  9 },
+      { label: '項目3',  start: 10, end: 12 },
+      { label: '項目4',  start: 13, end: 16 },
+      { label: '項目5',  start: 17, end: 23 },
+      { label: '項目6',  start: 24, end: 28 },
+      { label: '項目7',  start: 29, end: 35 },
+      { label: '項目8',  start: 36, end: 41 },
+      { label: '項目9',  start: 42, end: 50 },
+      { label: '項目10', start: 51, end: 55 }
+    ]
+  },
+
+  basic_lecture: {
+    name: '【Exercise】大学入試 Basic Lecture 動画でわかる英文法[読解入門編]',
+    unitColLabel: 'Part-Chapter',
+    units: [
+      { label: 'P1-Ch1', start:  1, end:  5 },
+      { label: 'P1-Ch2', start:  6, end: 15 },
+      { label: 'P2-Ch1', start: 16, end: 20 },
+      { label: 'P2-Ch2', start: 21, end: 25 },
+      { label: 'P2-Ch3', start: 26, end: 30 },
+      { label: 'P2-Ch4', start: 31, end: 41 },
+      { label: 'P3-Ch1', start: 42, end: 46 },
+      { label: 'P3-Ch2', start: 47, end: 51 },
+      { label: 'P3-Ch3', start: 52, end: 56 },
+      { label: 'P3-Ch4', start: 57, end: 61 },
+      { label: 'P3-Ch5', start: 62, end: 72 }
+    ]
+  },
+
+  chuugaku_eigo: {
+    name: '[改訂版]中学英語をもう一度ひとつひとつわかりやすく',
+    unitColLabel: '項目',
+    units: [
+      { label: '項目1',   start:   1, end:   7 },
+      { label: '項目2',   start:   8, end:  16 },
+      { label: '項目3',   start:  17, end:  20 },
+      { label: '項目4',   start:  21, end:  27 },
+      { label: '項目5',   start:  28, end:  34 },
+      { label: '項目6',   start:  35, end:  41 },
+      { label: '項目7',   start:  42, end:  48 },
+      { label: '項目8',   start:  49, end:  57 },
+      { label: '項目9',   start:  58, end:  65 },
+      { label: '項目10',  start:  66, end:  71 },
+      { label: '項目11',  start:  72, end:  81 },
+      { label: '項目12',  start:  82, end:  91 },
+      { label: '項目13',  start:  92, end:  97 },
+      { label: '項目14',  start:  98, end: 105 },
+      { label: '項目15',  start: 106, end: 111 },
+      { label: '項目16',  start: 112, end: 118 },
+      { label: '項目17',  start: 119, end: 127 },
+      { label: '項目18',  start: 128, end: 133 },
+      { label: '項目19',  start: 134, end: 139 },
+      { label: '項目20',  start: 140, end: 145 },
+      { label: '項目21',  start: 146, end: 153 },
+      { label: '項目22',  start: 154, end: 159 },
+      { label: '項目23',  start: 160, end: 167 },
+      { label: '項目24',  start: 168, end: 174 },
+      { label: '項目25',  start: 175, end: 181 },
+      { label: '項目26',  start: 182, end: 189 },
+      { label: '項目27',  start: 190, end: 197 },
+      { label: '項目28',  start: 198, end: 202 },
+      { label: '項目29',  start: 203, end: 209 },
+      { label: '項目30',  start: 210, end: 219 },
+      { label: '項目31',  start: 220, end: 226 },
+      { label: '項目32',  start: 227, end: 235 },
+      { label: '項目33',  start: 236, end: 245 },
+      { label: '項目34',  start: 246, end: 254 },
+      { label: '項目35',  start: 255, end: 261 },
+      { label: '項目36',  start: 262, end: 268 },
+      { label: '項目37',  start: 269, end: 277 },
+      { label: '項目38',  start: 278, end: 284 },
+      { label: '項目39',  start: 285, end: 294 },
+      { label: '項目40',  start: 295, end: 301 },
+      { label: '項目41',  start: 302, end: 309 },
+      { label: '項目42',  start: 310, end: 316 },
+      { label: '項目43',  start: 317, end: 329 },
+      { label: '項目44',  start: 330, end: 337 },
+      { label: '項目45',  start: 338, end: 344 },
+      { label: '項目46',  start: 345, end: 351 },
+      { label: '項目47',  start: 352, end: 359 },
+      { label: '項目48',  start: 360, end: 366 },
+      { label: '項目49',  start: 367, end: 374 },
+      { label: '項目50',  start: 375, end: 381 },
+      { label: '項目51',  start: 382, end: 387 },
+      { label: '項目52',  start: 388, end: 396 },
+      { label: '項目53',  start: 397, end: 403 },
+      { label: '項目54',  start: 404, end: 409 },
+      { label: '項目55',  start: 410, end: 416 },
+      { label: '項目56',  start: 417, end: 422 },
+      { label: '項目57',  start: 423, end: 429 },
+      { label: '項目58',  start: 430, end: 436 },
+      { label: '項目59',  start: 437, end: 443 },
+      { label: '項目60',  start: 444, end: 451 },
+      { label: '項目61',  start: 452, end: 458 },
+      { label: '項目62',  start: 459, end: 465 },
+      { label: '項目63',  start: 466, end: 472 },
+      { label: '項目64',  start: 473, end: 477 },
+      { label: '項目65',  start: 478, end: 486 },
+      { label: '項目66',  start: 487, end: 495 },
+      { label: '項目67',  start: 496, end: 502 },
+      { label: '項目68',  start: 503, end: 510 },
+      { label: '項目69',  start: 511, end: 517 },
+      { label: '項目70',  start: 518, end: 524 },
+      { label: '項目71',  start: 525, end: 531 },
+      { label: '項目72',  start: 532, end: 538 },
+      { label: '項目73',  start: 539, end: 544 },
+      { label: '項目74',  start: 545, end: 551 },
+      { label: '項目75',  start: 552, end: 556 },
+      { label: '項目76',  start: 557, end: 564 },
+      { label: '項目77',  start: 565, end: 571 },
+      { label: '項目78',  start: 572, end: 578 },
+      { label: '項目79',  start: 579, end: 584 },
+      { label: '項目80',  start: 585, end: 591 },
+      { label: '項目81',  start: 592, end: 599 },
+      { label: '項目82',  start: 600, end: 609 },
+      { label: '項目83',  start: 610, end: 615 },
+      { label: '項目84',  start: 616, end: 624 },
+      { label: '項目85',  start: 625, end: 631 },
+      { label: '項目86',  start: 632, end: 637 },
+      { label: '項目87',  start: 638, end: 645 },
+      { label: '項目88',  start: 646, end: 651 },
+      { label: '項目89',  start: 652, end: 660 },
+      { label: '項目90',  start: 661, end: 668 },
+      { label: '項目91',  start: 669, end: 672 },
+      { label: '項目92',  start: 673, end: 678 },
+      { label: '項目93',  start: 679, end: 685 },
+      { label: '項目94',  start: 686, end: 692 },
+      { label: '項目95',  start: 693, end: 699 },
+      { label: '項目96',  start: 700, end: 707 },
+      { label: '項目97',  start: 708, end: 714 },
+      { label: '項目98',  start: 715, end: 721 },
+      { label: '項目99',  start: 722, end: 728 },
+      { label: '項目100', start: 729, end: 737 },
+      { label: '項目101', start: 738, end: 744 },
+      { label: '項目102', start: 745, end: 751 },
+      { label: '項目103', start: 752, end: 757 },
+      { label: '項目104', start: 758, end: 764 },
+      { label: '項目105', start: 765, end: 770 },
+      { label: '項目106', start: 771, end: 778 },
+      { label: '項目107', start: 779, end: 785 },
+      { label: '項目108', start: 786, end: 791 },
+      { label: '項目109', start: 792, end: 797 },
+      { label: '項目110', start: 798, end: 805 },
+      { label: '項目111', start: 806, end: 811 },
+      { label: '項目112', start: 812, end: 818 },
+      { label: '項目113', start: 819, end: 822 },
+      { label: '項目114', start: 823, end: 827 },
+      { label: '項目115', start: 828, end: 832 },
+      { label: '項目116', start: 833, end: 837 }
+    ]
+  },
+
+  tagigo_brushup: {
+    name: '[5訂版]多義語BrushUpシステム英単語',
+    unitColLabel: '単語番号',
+    units: [
+      { label: '単語1',   start:   1, end:   1 },
+      { label: '単語2',   start:   2, end:   3 },
+      { label: '単語3',   start:   4, end:   6 },
+      { label: '単語4',   start:   7, end:  10 },
+      { label: '単語5',   start:  11, end:  11 },
+      { label: '単語6',   start:  12, end:  13 },
+      { label: '単語7',   start:  14, end:  17 },
+      { label: '単語8',   start:  18, end:  20 },
+      { label: '単語9',   start:  21, end:  23 },
+      { label: '単語10',  start:  24, end:  26 },
+      { label: '単語11',  start:  27, end:  29 },
+      { label: '単語12',  start:  30, end:  33 },
+      { label: '単語13',  start:  34, end:  36 },
+      { label: '単語14',  start:  37, end:  39 },
+      { label: '単語15',  start:  40, end:  42 },
+      { label: '単語16',  start:  43, end:  44 },
+      { label: '単語17',  start:  45, end:  45 },
+      { label: '単語18',  start:  46, end:  48 },
+      { label: '単語19',  start:  49, end:  51 },
+      { label: '単語20',  start:  52, end:  52 },
+      { label: '単語21',  start:  53, end:  54 },
+      { label: '単語22',  start:  55, end:  56 },
+      { label: '単語23',  start:  57, end:  59 },
+      { label: '単語24',  start:  60, end:  63 },
+      { label: '単語25',  start:  64, end:  66 },
+      { label: '単語26',  start:  67, end:  67 },
+      { label: '単語27',  start:  68, end:  71 },
+      { label: '単語28',  start:  72, end:  74 },
+      { label: '単語29',  start:  75, end:  77 },
+      { label: '単語30',  start:  78, end:  81 },
+      { label: '単語31',  start:  82, end:  82 },
+      { label: '単語32',  start:  83, end:  86 },
+      { label: '単語33',  start:  87, end:  89 },
+      { label: '単語34',  start:  90, end:  93 },
+      { label: '単語35',  start:  94, end:  95 },
+      { label: '単語36',  start:  96, end:  96 },
+      { label: '単語37',  start:  97, end:  98 },
+      { label: '単語38',  start:  99, end: 101 },
+      { label: '単語39',  start: 102, end: 103 },
+      { label: '単語40',  start: 104, end: 104 },
+      { label: '単語41',  start: 105, end: 107 },
+      { label: '単語42',  start: 108, end: 109 },
+      { label: '単語43',  start: 110, end: 111 },
+      { label: '単語44',  start: 112, end: 113 },
+      { label: '単語45',  start: 114, end: 115 },
+      { label: '単語46',  start: 116, end: 118 },
+      { label: '単語47',  start: 119, end: 120 },
+      { label: '単語48',  start: 121, end: 122 },
+      { label: '単語49',  start: 123, end: 124 },
+      { label: '単語50',  start: 125, end: 125 },
+      { label: '単語51',  start: 126, end: 128 },
+      { label: '単語52',  start: 129, end: 130 },
+      { label: '単語53',  start: 131, end: 136 },
+      { label: '単語54',  start: 137, end: 138 },
+      { label: '単語55',  start: 139, end: 141 },
+      { label: '単語56',  start: 142, end: 142 },
+      { label: '単語57',  start: 143, end: 144 },
+      { label: '単語58',  start: 145, end: 146 },
+      { label: '単語59',  start: 147, end: 147 },
+      { label: '単語60',  start: 148, end: 149 },
+      { label: '単語61',  start: 150, end: 151 },
+      { label: '単語62',  start: 152, end: 154 },
+      { label: '単語63',  start: 155, end: 156 },
+      { label: '単語64',  start: 157, end: 157 },
+      { label: '単語65',  start: 158, end: 161 },
+      { label: '単語66',  start: 162, end: 163 },
+      { label: '単語67',  start: 164, end: 164 },
+      { label: '単語68',  start: 165, end: 166 },
+      { label: '単語69',  start: 167, end: 168 },
+      { label: '単語70',  start: 169, end: 170 },
+      { label: '単語71',  start: 171, end: 173 },
+      { label: '単語72',  start: 174, end: 176 },
+      { label: '単語73',  start: 177, end: 177 },
+      { label: '単語74',  start: 178, end: 181 },
+      { label: '単語75',  start: 182, end: 182 },
+      { label: '単語76',  start: 183, end: 187 },
+      { label: '単語77',  start: 188, end: 189 },
+      { label: '単語78',  start: 190, end: 192 },
+      { label: '単語79',  start: 193, end: 193 },
+      { label: '単語80',  start: 194, end: 195 },
+      { label: '単語81',  start: 196, end: 198 },
+      { label: '単語82',  start: 199, end: 199 },
+      { label: '単語83',  start: 200, end: 200 },
+      { label: '単語84',  start: 201, end: 203 },
+      { label: '単語85',  start: 204, end: 206 },
+      { label: '単語86',  start: 207, end: 209 },
+      { label: '単語87',  start: 210, end: 210 },
+      { label: '単語88',  start: 211, end: 212 },
+      { label: '単語89',  start: 213, end: 215 },
+      { label: '単語90',  start: 216, end: 217 },
+      { label: '単語91',  start: 218, end: 218 },
+      { label: '単語92',  start: 219, end: 220 },
+      { label: '単語93',  start: 221, end: 224 },
+      { label: '単語94',  start: 225, end: 226 },
+      { label: '単語95',  start: 227, end: 230 },
+      { label: '単語96',  start: 231, end: 233 },
+      { label: '単語97',  start: 234, end: 234 },
+      { label: '単語98',  start: 235, end: 237 },
+      { label: '単語99',  start: 238, end: 239 },
+      { label: '単語100', start: 240, end: 241 },
+      { label: '単語101', start: 242, end: 243 },
+      { label: '単語102', start: 244, end: 245 },
+      { label: '単語103', start: 246, end: 246 },
+      { label: '単語104', start: 247, end: 249 },
+      { label: '単語105', start: 250, end: 251 },
+      { label: '単語106', start: 252, end: 254 },
+      { label: '単語107', start: 255, end: 257 },
+      { label: '単語108', start: 258, end: 261 },
+      { label: '単語109', start: 262, end: 264 },
+      { label: '単語110', start: 265, end: 266 },
+      { label: '単語111', start: 267, end: 270 },
+      { label: '単語112', start: 271, end: 273 },
+      { label: '単語113', start: 274, end: 276 },
+      { label: '単語114', start: 277, end: 278 },
+      { label: '単語115', start: 279, end: 281 },
+      { label: '単語116', start: 282, end: 283 },
+      { label: '単語117', start: 284, end: 284 },
+      { label: '単語118', start: 285, end: 286 },
+      { label: '単語119', start: 287, end: 287 },
+      { label: '単語120', start: 288, end: 288 },
+      { label: '単語121', start: 289, end: 292 },
+      { label: '単語122', start: 293, end: 294 },
+      { label: '単語123', start: 295, end: 296 },
+      { label: '単語124', start: 297, end: 298 },
+      { label: '単語125', start: 299, end: 299 },
+      { label: '単語126', start: 300, end: 302 },
+      { label: '単語127', start: 303, end: 304 },
+      { label: '単語128', start: 305, end: 307 },
+      { label: '単語129', start: 308, end: 308 },
+      { label: '単語130', start: 309, end: 311 },
+      { label: '単語131', start: 312, end: 312 },
+      { label: '単語132', start: 313, end: 314 },
+      { label: '単語133', start: 315, end: 315 },
+      { label: '単語134', start: 316, end: 318 },
+      { label: '単語135', start: 319, end: 320 },
+      { label: '単語136', start: 321, end: 324 },
+      { label: '単語137', start: 325, end: 326 },
+      { label: '単語138', start: 327, end: 327 },
+      { label: '単語139', start: 328, end: 329 },
+      { label: '単語140', start: 330, end: 330 },
+      { label: '単語141', start: 331, end: 333 },
+      { label: '単語142', start: 334, end: 336 },
+      { label: '単語143', start: 337, end: 338 },
+      { label: '単語144', start: 339, end: 341 },
+      { label: '単語145', start: 342, end: 343 },
+      { label: '単語146', start: 344, end: 345 },
+      { label: '単語147', start: 346, end: 347 },
+      { label: '単語148', start: 348, end: 350 },
+      { label: '単語149', start: 351, end: 353 },
+      { label: '単語150', start: 354, end: 355 },
+      { label: '単語151', start: 356, end: 356 },
+      { label: '単語152', start: 357, end: 359 },
+      { label: '単語153', start: 360, end: 361 },
+      { label: '単語154', start: 362, end: 363 },
+      { label: '単語155', start: 364, end: 365 },
+      { label: '単語156', start: 366, end: 367 },
+      { label: '単語157', start: 368, end: 370 },
+      { label: '単語158', start: 371, end: 371 },
+      { label: '単語159', start: 372, end: 372 },
+      { label: '単語160', start: 373, end: 374 },
+      { label: '単語161', start: 375, end: 376 },
+      { label: '単語162', start: 377, end: 377 },
+      { label: '単語163', start: 378, end: 379 },
+      { label: '単語164', start: 380, end: 380 },
+      { label: '単語165', start: 381, end: 381 },
+      { label: '単語166', start: 382, end: 383 },
+      { label: '単語167', start: 384, end: 388 },
+      { label: '単語168', start: 389, end: 389 },
+      { label: '単語169', start: 390, end: 391 },
+      { label: '単語170', start: 392, end: 393 },
+      { label: '単語171', start: 394, end: 398 },
+      { label: '単語172', start: 399, end: 400 },
+      { label: '単語173', start: 401, end: 403 },
+      { label: '単語174', start: 404, end: 406 },
+      { label: '単語175', start: 407, end: 407 },
+      { label: '単語176', start: 408, end: 408 },
+      { label: '単語177', start: 409, end: 409 },
+      { label: '単語178', start: 410, end: 410 },
+      { label: '単語179', start: 411, end: 411 },
+      { label: '単語180', start: 412, end: 412 },
+      { label: '単語181', start: 413, end: 414 },
+      { label: '単語182', start: 415, end: 415 },
+      { label: '単語183', start: 416, end: 416 },
+      { label: '単語184', start: 417, end: 418 }
+    ]
+  }
+};
+
+// =============================================================
+// アプリ本体
+// =============================================================
+
+const $ = (id) => document.getElementById(id);
+let lastRange = null; // [start, end]
+let lastCount = 0;
+
+function showError(msg) { $('errorMsg').textContent = msg; }
+function clearError() { $('errorMsg').textContent = ''; }
+
+function currentBook() {
+  return BOOKS[$('bookSelect').value];
+}
+
+function buildBookSelect() {
+  const sel = $('bookSelect');
+  sel.innerHTML = '';
+  Object.keys(BOOKS).forEach(key => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = BOOKS[key].name;
+    sel.appendChild(opt);
+  });
+}
+
+function buildUnitSelects() {
+  const book = currentBook();
+  const startSel = $('unitStart');
+  const endSel = $('unitEnd');
+  startSel.innerHTML = '';
+  endSel.innerHTML = '';
+  book.units.forEach((u, i) => {
+    const text = `${u.label} (#${u.start}${u.start === u.end ? '' : '〜#' + u.end})`;
+    const o1 = document.createElement('option');
+    o1.value = i; o1.textContent = text;
+    startSel.appendChild(o1);
+    const o2 = document.createElement('option');
+    o2.value = i; o2.textContent = text;
+    endSel.appendChild(o2);
+  });
+  // デフォルトで最後のユニットを終了に
+  endSel.value = book.units.length - 1;
+}
+
+function buildMappingTable() {
+  const book = currentBook();
+  const tbody = $('mapTable').querySelector('tbody');
+  tbody.innerHTML = '';
+  book.units.forEach(u => {
+    const tr = document.createElement('tr');
+    const range = u.start === u.end ? `${u.start}` : `${u.start}〜${u.end}`;
+    tr.innerHTML = `<td>${u.label}</td><td>${range}</td><td>${u.end - u.start + 1}</td>`;
+    tbody.appendChild(tr);
+  });
+  $('mapTitle').textContent = `クリックで全${book.units.length}ユニット対応を表示（${book.name}）`;
+}
+
+function pickRandom(start, end, n) {
+  const pool = [];
+  for (let i = start; i <= end; i++) pool.push(i);
+  if (n >= pool.length) return pool.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n).sort((a, b) => a - b);
+}
+
+function render() {
+  clearError();
+  const book = currentBook();
+  const si = parseInt($('unitStart').value, 10);
+  const ei = parseInt($('unitEnd').value, 10);
+  const n = parseInt($('qCount').value, 10);
+
+  if (!Number.isFinite(si) || !Number.isFinite(ei) || !Number.isFinite(n)) {
+    showError('正しく入力してください。');
+    return;
+  }
+  if (si > ei) {
+    showError('開始ユニットは終了ユニット以前を選んでください。');
+    return;
+  }
+  if (n < 1) {
+    showError('問題数は1以上を指定してください。');
+    return;
+  }
+
+  const startUnit = book.units[si];
+  const endUnit = book.units[ei];
+  const range = [startUnit.start, endUnit.end];
+  const total = range[1] - range[0] + 1;
+  lastRange = range;
+  lastCount = n;
+
+  $('resBook').textContent = book.name;
+  $('resUnits').textContent = (si === ei)
+    ? startUnit.label
+    : `${startUnit.label} 〜 ${endUnit.label}`;
+  $('resRange').textContent = `#${range[0]} 〜 #${range[1]}`;
+  $('resTotal').textContent = `${total} 問`;
+  $('resCount').textContent = `${Math.min(n, total)} 問`;
+
+  if (n > total) {
+    $('rangeWarn').textContent = `※ 指定問題数(${n})が範囲内の総問数(${total})を超えるため、${total}問すべてを出題します。`;
+  } else {
+    $('rangeWarn').textContent = '';
+  }
+
+  drawRandom();
+  $('resultCard').style.display = '';
+  $('randomCard').style.display = '';
+  $('tableCard').style.display = '';
+}
+
+function drawRandom() {
+  if (!lastRange) return;
+  const picks = pickRandom(lastRange[0], lastRange[1], lastCount);
+
+  const list = $('randomList');
+  list.innerHTML = '';
+  picks.forEach(num => {
+    const span = document.createElement('span');
+    span.textContent = '#' + num;
+    list.appendChild(span);
+  });
+
+  const body = $('testBody');
+  body.innerHTML = '';
+  picks.forEach((num, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="col-no">${i + 1}</td><td class="col-num">${num}</td><td class="col-blank"></td>`;
+    body.appendChild(tr);
+  });
+}
+
+function copyNumbers() {
+  const spans = $('randomList').querySelectorAll('span');
+  const text = Array.from(spans).map(s => s.textContent.replace('#', '')).join(', ');
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = $('copyBtn');
+    const orig = btn.textContent;
+    btn.textContent = 'コピーしました';
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  });
+}
+
+function onBookChange() {
+  buildUnitSelects();
+  buildMappingTable();
+  // 結果カードはリセット
+  $('resultCard').style.display = 'none';
+  $('randomCard').style.display = 'none';
+  $('tableCard').style.display = 'none';
+  lastRange = null;
+  clearError();
+}
+
+$('bookSelect').addEventListener('change', onBookChange);
+$('genBtn').addEventListener('click', render);
+$('rerollBtn').addEventListener('click', () => { if (lastRange) drawRandom(); else render(); });
+$('copyBtn').addEventListener('click', copyNumbers);
+$('printBtn').addEventListener('click', () => window.print());
+
+['unitStart', 'unitEnd', 'qCount'].forEach(id => {
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') render(); });
+});
+
+// 初期化
+buildBookSelect();
+buildUnitSelects();
+buildMappingTable();
+</script>
+
+</body>
+</html>
